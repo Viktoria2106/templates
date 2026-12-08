@@ -1,0 +1,41 @@
+---
+- name: Настройка сайта на Nginx
+  hosts: webservers
+  become: true
+
+  vars:
+    app_name: "new_site"
+    nginx_port: 8081
+    root_dir: "/var/www/{{ app_name }}"
+
+  tasks:
+    - name: Создать каталог для сайта
+      ansible.builtin.file:
+        path: "{{ root_dir }}"
+        state: directory
+        mode: '0755'
+
+    - name: Скопировать HTML-страницу
+      ansible.builtin.template:
+        src: templates/index.html.j2
+        dest: "{{ root_dir }}/index.html"
+        mode: '0644'
+
+    - name: Создать конфигурацию Nginx
+      ansible.builtin.template:
+        src: templates/nginx.conf.j2
+        dest: "/etc/nginx/sites-available/{{ app_name }}.conf"
+        mode: '0644'
+      notify: Перезапустить Nginx
+
+    - name: Активировать сайт (симлинк)
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ app_name }}.conf"
+        dest: "/etc/nginx/sites-enabled/{{ app_name }}.conf"
+        state: link
+
+  handlers:
+    - name: Перезапустить Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: restarted
